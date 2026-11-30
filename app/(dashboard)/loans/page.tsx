@@ -57,6 +57,7 @@ import { resolvePortalPath } from "@/lib/portal-paths";
 import { isBranchScopedStaffRole, rolePortalBase } from "@/lib/role-portal";
 import { useSessionUser } from "@/lib/use-session-user";
 import { cachedFetch } from "@/lib/client-fetch-cache";
+import { loadPaginatedList } from "@/lib/paginated-list";
 import {
   listRowRevealClassName,
   listRowRevealStyle,
@@ -118,13 +119,15 @@ export default function LoansPage() {
  params.set("page_size", "100");
  if (scopeBranchId) params.set("branch_id", scopeBranchId);
 
- const loansPromise = cachedFetch(`/api/loans?${params.toString()}`).then(async (r) => {
+ const loansPromise = loadPaginatedList(async (backendPage) => {
+ params.set("page", String(backendPage));
+ const r = await cachedFetch(`/api/loans?${params.toString()}`);
  if (!r.ok) {
  const j = await r.json().catch(() => ({}));
  throw new Error(typeof j.message === "string" ? j.message : "Failed to load loans");
  }
  return r.json();
- });
+ }, parseLoansFromApiResponse);
 
  const customersPromise = isOfficerView
  ? fetch("/api/customers/my-customers?page_size=500").then(async (r) => {
@@ -135,9 +138,9 @@ export default function LoansPage() {
  : Promise.resolve(null);
 
  void Promise.all([loansPromise, customersPromise])
- .then(([loansJson, customers]) => {
+ .then(([loadedLoans, customers]) => {
  if (cancelled) return;
- setLoans(parseLoansFromApiResponse(loansJson));
+ setLoans(loadedLoans);
  bumpListReveal();
  if (customers) {
  setAssignedCustomerIds(new Set(customers.map((c) => String(c.id).trim()).filter(Boolean)));
