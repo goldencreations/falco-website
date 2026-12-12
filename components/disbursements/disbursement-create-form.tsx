@@ -65,7 +65,7 @@ const MOBILE_CHANNELS: DisbursementPaymentChannel[] = [
   "yas",
   "halopesa",
 ];
-const BANK_CHANNELS: DisbursementPaymentChannel[] = ["crdb", "nmb"];
+const BANK_CHANNELS: DisbursementPaymentChannel[] = ["crdb", "nmb", "tcb"];
 
 const APPLICATION_STATUS_LABELS: Record<LoanApplicationStatus, string> = {
   draft: "Draft",
@@ -915,7 +915,17 @@ export function DisbursementCreateForm() {
                 <FieldLabel className="text-xs font-medium">Payment method</FieldLabel>
                 <Select
                   value={formMethod}
-                  onValueChange={(v) => setFormMethod(v as DisbursementPaymentChannel)}
+                  onValueChange={(v) => {
+                    const method = v as DisbursementPaymentChannel;
+                    setFormMethod(method);
+                    if (method === "tcb") {
+                      setFormBankName("TANZANIA COMMERCIAL BANK PLC");
+                      setFormBankBic("TAPBTZTZXXX");
+                    } else if (formMethod === "tcb") {
+                      setFormBankName("");
+                      setFormBankBic("");
+                    }
+                  }}
                 >
                   <SelectTrigger className="h-11 bg-background">
                     <SelectValue />
@@ -995,6 +1005,7 @@ export function DisbursementCreateForm() {
                           value={formBankName}
                           onChange={(e) => setFormBankName(e.target.value)}
                           placeholder={DISBURSEMENT_CHANNEL_LABELS[formMethod]}
+                          readOnly={formMethod === "tcb"}
                           className="h-11"
                         />
                       </Field>
@@ -1006,6 +1017,7 @@ export function DisbursementCreateForm() {
                           value={formBankBic}
                           onChange={(e) => setFormBankBic(e.target.value)}
                           placeholder="Required by ClickPesa"
+                          readOnly={formMethod === "tcb"}
                           className="h-11 font-mono"
                         />
                       </Field>
