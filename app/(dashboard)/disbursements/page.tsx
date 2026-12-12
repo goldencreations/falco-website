@@ -135,7 +135,7 @@ const MOBILE_CHANNELS: DisbursementPaymentChannel[] = [
  "yas",
  "halopesa",
 ];
-const BANK_CHANNELS: DisbursementPaymentChannel[] = ["crdb", "nmb"];
+const BANK_CHANNELS: DisbursementPaymentChannel[] = ["crdb", "nmb", "tcb"];
 
 function staffDisplayLabel(name: string | undefined, userId: string | undefined): string {
  const label = name?.trim();

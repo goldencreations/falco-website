@@ -10,6 +10,7 @@ export type DisbursementPaymentChannel =
  | "halopesa"
  | "crdb"
  | "nmb"
+ | "tcb"
  | "cash"
  | "other";
 
@@ -20,6 +21,7 @@ export const DISBURSEMENT_CHANNEL_LABELS: Record<DisbursementPaymentChannel, str
  halopesa: "Halopesa",
  crdb: "CRDB Bank",
  nmb: "NMB Bank",
+ tcb: "Tanzania Commercial Bank (TCB)",
  cash: "Cash",
  other: "Other",
 };
