@@ -144,6 +144,8 @@ function mapCollectionActivities(
 /** Load detail rows for PDF export (applications, customers, loans, collection activities). */
 export async function loadReportExportDetailRows(input: {
  branchId?: string;
+ productId?: string;
+ loanOfficerId?: string;
  from: string;
  to: string;
 }): Promise<ReportExportDetailRows> {
@@ -180,14 +182,32 @@ export async function loadReportExportDetailRows(input: {
  }),
  ]);
 
- const customerById = new Map(customerList.map((c) => [c.id, customerDisplayName(c)]));
- const customers = mapReportCustomers(customerList, input.from, input.to);
+ const applicationById = new Map(applicationList.map((application) => [application.id, application]));
+ const filteredLoanList = loanList.filter((loan) => {
+  if (input.productId && loan.product_id !== input.productId) return false;
+  if (input.loanOfficerId) {
+   const application = applicationById.get(loan.application_id ?? "");
+   if (application?.assigned_officer_id !== input.loanOfficerId) return false;
+  }
+  return true;
+ });
+ const includedLoanIds = new Set(filteredLoanList.map((loan) => loan.id));
+ const includedApplicationIds = new Set(filteredLoanList.map((loan) => loan.application_id).filter(Boolean));
+ const includedCustomerIds = new Set(filteredLoanList.map((loan) => loan.customer_id));
+ const filteredApplications = applicationList.filter((application) =>
+  includedApplicationIds.has(application.id) || (application.loan_id ? includedLoanIds.has(application.loan_id) : false)
+ );
+ const filteredCustomers = customerList.filter((customer) => includedCustomerIds.has(customer.id));
+ const filteredActivities = activityList.filter((activity) => includedLoanIds.has(activity.loan_id));
 
- const loanById = new Map(loanList.map((l) => [l.id, l]));
- const loans = mapReportLoans(loanList, input.from, input.to);
- const applications = mapReportApplications(applicationList, input.from, input.to);
+ const customerById = new Map(filteredCustomers.map((c) => [c.id, customerDisplayName(c)]));
+ const customers = mapReportCustomers(filteredCustomers, input.from, input.to);
+
+ const loanById = new Map(filteredLoanList.map((l) => [l.id, l]));
+ const loans = mapReportLoans(filteredLoanList, input.from, input.to);
+ const applications = mapReportApplications(filteredApplications, input.from, input.to);
  const collections = mapCollectionActivities(
- activityList.filter((activity) => inDateRange(activity.performed_at, input.from, input.to)),
+  filteredActivities.filter((activity) => inDateRange(activity.performed_at, input.from, input.to)),
  customerById,
  loanById
  );
