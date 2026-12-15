@@ -31,9 +31,11 @@ export async function GET(request: Request) {
  return NextResponse.json({ message: "Your account is not linked to a branch." }, { status: 400 });
  }
  const loans = await loadOfficerLoansForReports(request, branchId, auth.user.id);
+ const productId = url.searchParams.get("product_id")?.trim();
+ const filteredLoans = productId ? loans.filter((loan) => loan.product_id?.trim() === productId) : loans;
  const branches = await fetchBranchesForSessionUser(auth.user);
  const branchName = branches.find((b) => b.id === branchId)?.name ?? branchId;
- const payload = buildOfficerPortfolioSummaryPayload(loans, asOf, branchId, branchName);
+ const payload = buildOfficerPortfolioSummaryPayload(filteredLoans, asOf, branchId, branchName);
  const csv = officerPortfolioSummaryToCsv(payload, branchName);
  return new NextResponse(csv, {
  status: 200,
@@ -52,6 +54,10 @@ export async function GET(request: Request) {
  const params = new URLSearchParams({ format: "csv" });
  if (branchId) params.set("branch_id", branchId);
  if (asOf) params.set("as_of", asOf);
+ const officerId = url.searchParams.get("loan_officer_id")?.trim();
+ const productId = url.searchParams.get("product_id")?.trim();
+ if (officerId) params.set("loan_officer_id", officerId);
+ if (productId) params.set("product_id", productId);
 
  const res = await fetch(
  `${getFalcoApiBaseUrl()}/reports/portfolio-summary/export?${params.toString()}`,

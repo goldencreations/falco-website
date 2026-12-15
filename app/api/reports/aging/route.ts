@@ -16,7 +16,9 @@ export async function GET(request: Request) {
  return NextResponse.json({ message: "Your account is not linked to a branch.", rows: [], totals: {} }, { status: 400 });
  }
  const loans = await loadOfficerLoansForReports(request, branchId, auth.user.id);
- return NextResponse.json(buildOfficerAgingPayload(loans));
+ const productId = url.searchParams.get("product_id")?.trim();
+ const filteredLoans = productId ? loans.filter((loan) => loan.product_id?.trim() === productId) : loans;
+ return NextResponse.json(buildOfficerAgingPayload(filteredLoans));
  }
 
  const res = await falcoServerFetch<unknown>("/reports/aging", {
@@ -24,6 +26,8 @@ export async function GET(request: Request) {
  query: {
  branch_id: branchId,
  as_of: url.searchParams.get("as_of") ?? undefined,
+  loan_officer_id: url.searchParams.get("loan_officer_id")?.trim() || undefined,
+  product_id: url.searchParams.get("product_id")?.trim() || undefined,
  },
  });
 

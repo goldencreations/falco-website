@@ -180,6 +180,8 @@ export default function ReportsPageClient() {
  const [startDateFilter, setStartDateFilter] = useState(() => searchParams.get("from") ?? "");
  const [endDateFilter, setEndDateFilter] = useState(() => searchParams.get("to") ?? "");
  const [branchFilter, setBranchFilter] = useState(() => searchParams.get("branch_id") ?? "all");
+ const [loanOfficerFilter, setLoanOfficerFilter] = useState(() => searchParams.get("loan_officer_id") ?? "all");
+ const [productFilter, setProductFilter] = useState(() => searchParams.get("product_id") ?? "all");
  const [exportOption, setExportOption] = useState<"pdf" | "csv" | "excel">("pdf");
 
  const [portfolio, setPortfolio] = useState<PortfolioSummaryView | null>(null);
@@ -257,12 +259,14 @@ export default function ReportsPageClient() {
 
  const asOf = endDateFilter || todayInputDate();
  const branchQ = effectiveBranchId ? `&branch_id=${encodeURIComponent(effectiveBranchId)}` : "";
+ const officerQ = loanOfficerFilter !== "all" ? `&loan_officer_id=${encodeURIComponent(loanOfficerFilter)}` : "";
+ const productQ = productFilter !== "all" ? `&product_id=${encodeURIComponent(productFilter)}` : "";
  const rangeQ = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 
  try {
  const [portfolioRes, agingRes, disbRes, collRes, outRes] = await Promise.all([
- fetchJson<unknown>(`/api/reports/portfolio-summary?as_of=${asOf}${branchQ}`),
- fetchJson<unknown>(`/api/reports/aging?as_of=${asOf}${branchQ}`),
+ fetchJson<unknown>(`/api/reports/portfolio-summary?as_of=${asOf}${branchQ}${officerQ}${productQ}`),
+ fetchJson<unknown>(`/api/reports/aging?as_of=${asOf}${branchQ}${officerQ}${productQ}`),
  fetchJson<unknown>(
  `/api/falco/dashboard/timeseries?metric=disbursements&${rangeQ}${branchQ ? `&${branchQ.slice(1)}` : ""}`
  ),
@@ -301,7 +305,7 @@ export default function ReportsPageClient() {
  } finally {
  setLoading(false);
  }
- }, [effectiveBranchId, endDateFilter, invalidDateRange, range.from, range.to]);
+ }, [effectiveBranchId, endDateFilter, invalidDateRange, loanOfficerFilter, productFilter, range.from, range.to]);
 
  useEffect(() => {
  if (!sessionLoaded) return;
@@ -316,6 +320,7 @@ export default function ReportsPageClient() {
  const metrics = portfolio?.metrics;
  const productPerformance = portfolio?.byProduct ?? [];
  const branchPerformance = portfolio?.byBranch ?? [];
+ const filterOptions = portfolio?.filterOptions;
  const agingRows = aging?.rows ?? [];
 
  const branchPerformanceDisplay = useMemo(() => {
@@ -386,6 +391,8 @@ export default function ReportsPageClient() {
  branchId: effectiveBranchId,
  from: range.from,
  to: range.to,
+ productId: productFilter !== "all" ? productFilter : undefined,
+ loanOfficerId: loanOfficerFilter !== "all" ? loanOfficerFilter : undefined,
  });
 
  const payload = {
@@ -475,9 +482,21 @@ export default function ReportsPageClient() {
  <Input type="date" max={endDateFilter || undefined} value={startDateFilter || range.from} onChange={(event) => { setStartDateFilter(event.target.value); updateUrlFilter("from", event.target.value); }} className="w-[170px]" />
  <Input type="date" min={startDateFilter || undefined} value={endDateFilter || range.to} onChange={(event) => { setEndDateFilter(event.target.value); updateUrlFilter("to", event.target.value); }} className="w-[170px]" />
  {isSuperAdmin ? (
- <Select value={branchFilter} onValueChange={(value) => { setBranchFilter(value); updateUrlFilter("branch_id", value); }}>
+ <Select value={branchFilter} onValueChange={(value) => { setBranchFilter(value); setLoanOfficerFilter("all"); setProductFilter("all"); updateUrlFilters({ branch_id: value, loan_officer_id: "all", product_id: "all" }); }}>
  <SelectTrigger className="w-[190px]"><SelectValue placeholder="All branches" /></SelectTrigger>
  <SelectContent><SelectItem value="all">All branches</SelectItem>{branches.map((branch) => <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>)}</SelectContent>
+ </Select>
+ ) : null}
+ { !isOfficerView && filterOptions?.loanOfficers.length ? (
+ <Select value={loanOfficerFilter} onValueChange={(value) => { setLoanOfficerFilter(value); updateUrlFilter("loan_officer_id", value); }}>
+ <SelectTrigger className="w-[190px]"><SelectValue placeholder="All loan officers" /></SelectTrigger>
+ <SelectContent><SelectItem value="all">All loan officers</SelectItem>{filterOptions.loanOfficers.map((officer) => <SelectItem key={officer.id} value={officer.id}>{officer.name}</SelectItem>)}</SelectContent>
+ </Select>
+ ) : null}
+ {filterOptions?.products.length ? (
+ <Select value={productFilter} onValueChange={(value) => { setProductFilter(value); updateUrlFilter("product_id", value); }}>
+ <SelectTrigger className="w-[190px]"><SelectValue placeholder="All loan products" /></SelectTrigger>
+ <SelectContent><SelectItem value="all">All loan products</SelectItem>{filterOptions.products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name}{product.code ? ` (${product.code})` : ""}</SelectItem>)}</SelectContent>
  </Select>
  ) : null}
  </div>
@@ -487,6 +506,8 @@ export default function ReportsPageClient() {
  to={endDateFilter || range.to}
  asOf={endDateFilter || range.to}
  branchId={effectiveBranchId}
+ loanOfficerId={loanOfficerFilter !== "all" ? loanOfficerFilter : undefined}
+ productId={productFilter !== "all" ? productFilter : undefined}
  scopeLabel={scopeLabel}
  />
  </div>
@@ -562,7 +583,7 @@ export default function ReportsPageClient() {
  Clear Dates
  </Button>
  {isSuperAdmin ? (
- <Select value={branchFilter} onValueChange={(value) => { setBranchFilter(value); updateUrlFilter("branch_id", value); }}>
+ <Select value={branchFilter} onValueChange={(value) => { setBranchFilter(value); setLoanOfficerFilter("all"); setProductFilter("all"); updateUrlFilters({ branch_id: value, loan_officer_id: "all", product_id: "all" }); }}>
  <SelectTrigger className="w-[180px]">
  <SelectValue placeholder="All branches" />
  </SelectTrigger>

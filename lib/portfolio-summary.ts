@@ -35,6 +35,10 @@ export type PortfolioSummaryView = {
  metrics: PortfolioSummaryMetrics;
  byProduct: PortfolioProductRow[];
  byBranch: PortfolioBranchRow[];
+ filterOptions: {
+  loanOfficers: Array<{ id: string; name: string }>;
+  products: Array<{ id: string; name: string; code: string }>;
+ };
 };
 
 function num(value: unknown, fallback = 0): number {
@@ -142,6 +146,23 @@ export function normalizePortfolioSummary(payload: unknown): PortfolioSummaryVie
  };
  });
 
+ const filterOptionsRaw =
+ typeof root.filter_options === "object" && root.filter_options !== null
+  ? root.filter_options as Record<string, unknown>
+  : {};
+ const loanOfficers = Array.isArray(filterOptionsRaw.loan_officers)
+  ? filterOptionsRaw.loan_officers.map((row) => {
+   const item = typeof row === "object" && row !== null ? row as Record<string, unknown> : {};
+   return { id: str(item.id), name: str(item.name, "Loan officer") };
+  }).filter((item) => item.id)
+  : [];
+ const products = Array.isArray(filterOptionsRaw.products)
+  ? filterOptionsRaw.products.map((row) => {
+   const item = typeof row === "object" && row !== null ? row as Record<string, unknown> : {};
+   return { id: str(item.id), name: str(item.name, "Loan product"), code: str(item.code) };
+  }).filter((item) => item.id)
+  : byProduct.map((product) => ({ id: product.productId, name: product.name, code: product.code }));
+
  const asOf = str(root.as_of ?? metricsRaw.as_of, new Date().toISOString().slice(0, 10));
 
  return {
@@ -149,5 +170,6 @@ export function normalizePortfolioSummary(payload: unknown): PortfolioSummaryVie
  metrics: extractMetrics(metricsRaw),
  byProduct,
  byBranch,
+  filterOptions: { loanOfficers, products },
  };
 }

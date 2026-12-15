@@ -34,7 +34,20 @@ export async function GET(request: Request) {
  const loans = await loadOfficerLoansForReports(request, branchId, auth.user.id);
  const branches = await fetchBranchesForSessionUser(auth.user);
  const branchName = branches.find((b) => b.id === branchId)?.name;
- return NextResponse.json(buildOfficerPortfolioSummaryPayload(loans, asOf, branchId, branchName), {
+ const allPayload = buildOfficerPortfolioSummaryPayload(loans, asOf, branchId, branchName);
+ const allProducts = Array.isArray(allPayload.by_product) ? allPayload.by_product as Array<Record<string, unknown>> : [];
+ const productId = url.searchParams.get("product_id")?.trim();
+ const filteredLoans = productId ? loans.filter((loan) => loan.product_id?.trim() === productId) : loans;
+ const payload = buildOfficerPortfolioSummaryPayload(filteredLoans, asOf, branchId, branchName);
+ payload.filter_options = {
+ loan_officers: [],
+ products: allProducts.map((product) => ({
+ id: String(product.product_id ?? ""),
+ name: String(product.name ?? product.product_name ?? "Loan product"),
+ code: String(product.code ?? product.product_code ?? ""),
+ })),
+ };
+ return NextResponse.json(payload, {
  headers: NO_STORE_HEADERS,
  });
  }
@@ -44,6 +57,8 @@ export async function GET(request: Request) {
  query: {
  branch_id: branchId,
  as_of: asOf,
+  loan_officer_id: url.searchParams.get("loan_officer_id")?.trim() || undefined,
+  product_id: url.searchParams.get("product_id")?.trim() || undefined,
  },
  });
 

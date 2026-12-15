@@ -33,6 +33,8 @@ type Props = {
   to: string;
   asOf: string;
   branchId?: string;
+  loanOfficerId?: string;
+  productId?: string;
   scopeLabel: string;
 };
 
@@ -268,7 +270,7 @@ function exportTypeFor(view: ReportView): string | null {
   return types[view] ?? null;
 }
 
-export function ReportDetailView({ view, from, to, asOf, branchId, scopeLabel }: Props) {
+export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId, productId, scopeLabel }: Props) {
   const meta = VIEW_META[view];
   const branchCtx = useOptionalBranchAssignment();
   const [payloads, setPayloads] = useState<Array<{ name: string; data: unknown }>>([]);
@@ -309,6 +311,10 @@ export function ReportDetailView({ view, from, to, asOf, branchId, scopeLabel }:
     const controller = new AbortController();
     const params = new URLSearchParams({ from, to, as_of: asOf, page: "1", page_size: "50" });
     if (branchId) params.set("branch_id", branchId);
+    if (view === "portfolio-aging") {
+      if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
+      if (productId) params.set("product_id", productId);
+    }
     setLoading(true);
     setError(null);
 
@@ -332,7 +338,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, scopeLabel }:
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [view, from, to, asOf, branchId]);
+  }, [view, from, to, asOf, branchId, loanOfficerId, productId]);
 
   if (view === "leads-performance") {
     return (
@@ -393,6 +399,10 @@ export function ReportDetailView({ view, from, to, asOf, branchId, scopeLabel }:
 
       const params = new URLSearchParams({ from, to, as_of: asOf, format: exportFormat });
       if (branchId) params.set("branch_id", branchId);
+      if (view === "portfolio-aging") {
+        if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
+        if (productId) params.set("product_id", productId);
+      }
       const response = await fetch(`/api/reports/${type}/export?${params.toString()}`, {
         credentials: "include",
       });
