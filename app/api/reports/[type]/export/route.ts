@@ -5,6 +5,7 @@ import { resolveFalcoAccessToken } from "@/lib/server-falco";
 
 const SUPPORTED = new Set([
   "portfolio-summary",
+  "portfolio-details",
   "aging",
   "disbursements",
   "collections",

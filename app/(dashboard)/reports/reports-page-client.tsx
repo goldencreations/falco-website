@@ -251,7 +251,7 @@ export default function ReportsPageClient() {
  setLoading(true);
  setError(null);
 
- if (invalidDateRange) {
+ if (invalidDateRange && detailView !== "portfolio-aging") {
  setError("Start date must be on or before end date.");
  setLoading(false);
  return;
@@ -264,6 +264,22 @@ export default function ReportsPageClient() {
  const rangeQ = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
 
  try {
+ if (detailView === "portfolio-aging") {
+ const result = await fetchJson<unknown>(`/api/reports/portfolio-summary?${branchQ.slice(1)}`);
+ if (result.ok) setPortfolio(normalizePortfolioSummary(result.data));
+ else { setError(result.message); setPortfolio(null); }
+ return;
+ }
+ if (detailView === "expected-collections") {
+ const result = await fetchJson<unknown>(`/api/reports/expected-collections?filters_only=1${branchQ}`);
+ if (result.ok) {
+ setPortfolio(normalizePortfolioSummary(result.data));
+ } else {
+ setError(result.message);
+ setPortfolio(null);
+ }
+ return;
+ }
  const [portfolioRes, agingRes, disbRes, collRes, outRes] = await Promise.all([
  fetchJson<unknown>(`/api/reports/portfolio-summary?as_of=${asOf}${branchQ}${officerQ}${productQ}`),
  fetchJson<unknown>(`/api/reports/aging?as_of=${asOf}${branchQ}${officerQ}${productQ}`),
@@ -305,7 +321,7 @@ export default function ReportsPageClient() {
  } finally {
  setLoading(false);
  }
- }, [effectiveBranchId, endDateFilter, invalidDateRange, loanOfficerFilter, productFilter, range.from, range.to]);
+ }, [detailView, effectiveBranchId, endDateFilter, invalidDateRange, loanOfficerFilter, productFilter, range.from, range.to]);
 
  useEffect(() => {
  if (!sessionLoaded) return;
@@ -471,6 +487,7 @@ export default function ReportsPageClient() {
  <main className="flex-1 overflow-auto p-4 lg:p-6">
  <div className="mx-auto max-w-7xl space-y-6">
  <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
+ {detailView === "portfolio-aging" ? <span className="text-sm text-muted-foreground">Current portfolio balances</span> : <>
  <Select value={selectedPeriod} onValueChange={selectPeriod}>
  <SelectTrigger className="w-40"><Calendar className="mr-2 h-4 w-4" /><SelectValue /></SelectTrigger>
  <SelectContent>
@@ -481,6 +498,7 @@ export default function ReportsPageClient() {
  </Select>
  <Input type="date" max={endDateFilter || undefined} value={startDateFilter || range.from} onChange={(event) => { setStartDateFilter(event.target.value); updateUrlFilter("from", event.target.value); }} className="w-[170px]" />
  <Input type="date" min={startDateFilter || undefined} value={endDateFilter || range.to} onChange={(event) => { setEndDateFilter(event.target.value); updateUrlFilter("to", event.target.value); }} className="w-[170px]" />
+ </>}
  {isSuperAdmin ? (
  <Select value={branchFilter} onValueChange={(value) => { setBranchFilter(value); setLoanOfficerFilter("all"); setProductFilter("all"); updateUrlFilters({ branch_id: value, loan_officer_id: "all", product_id: "all" }); }}>
  <SelectTrigger className="w-[190px]"><SelectValue placeholder="All branches" /></SelectTrigger>
