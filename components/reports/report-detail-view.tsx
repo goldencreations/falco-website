@@ -16,6 +16,7 @@ import { useOptionalBranchAssignment } from "@/components/branch-assignment-cont
 import { extractBranchesList } from "@/lib/branch-adapters";
 import { resolveReportBranchFields } from "@/lib/branch-display-name";
 import type { Branch } from "@/lib/types";
+import { PortfolioRegister } from "@/components/reports/portfolio-register";
 
 type ReportView =
   | "leads-performance"
@@ -262,7 +263,7 @@ function exportTypeFor(view: ReportView): string | null {
     "customer-demographics": "customer-demographics",
     applications: "application-performance",
     "expected-collections": "expected-collections",
-    "portfolio-aging": "portfolio-summary",
+    "portfolio-aging": "portfolio-details",
     disbursements: "disbursements",
     "groups-performance": "group-performance",
     "financial-ledger": "financial-summary",
@@ -309,9 +310,14 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
   useEffect(() => {
     if (view === "leads-performance") return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ from, to, as_of: asOf, page: "1", page_size: "50" });
+    const params = new URLSearchParams({ page: "1", page_size: "50" });
+    if (view !== "portfolio-aging") {
+      params.set("from", from);
+      params.set("to", to);
+      params.set("as_of", asOf);
+    }
     if (branchId) params.set("branch_id", branchId);
-    if (view === "portfolio-aging") {
+    if (view === "portfolio-aging" || view === "expected-collections") {
       if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
       if (productId) params.set("product_id", productId);
     }
@@ -374,6 +380,8 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
           page_size: "500",
         });
         if (branchId) params.set("branch_id", branchId);
+        if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
+        if (productId) params.set("product_id", productId);
         const response = await fetch(`/api/reports/expected-collections?${params.toString()}`, {
           credentials: "include",
         });
@@ -399,7 +407,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
 
       const params = new URLSearchParams({ from, to, as_of: asOf, format: exportFormat });
       if (branchId) params.set("branch_id", branchId);
-      if (view === "portfolio-aging") {
+      if (view === "portfolio-aging" || view === "expected-collections") {
         if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
         if (productId) params.set("product_id", productId);
       }
@@ -436,7 +444,19 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
       .filter(([, value]) => Array.isArray(value) || isRecord(value))
       .map(([key, value]) => ({
         key: name === "report" ? key : `${name} - ${key}`,
-        rows: enrichReportRows(normalizeRows(value), branches, {
+        rows: enrichReportRows(view === "expected-collections" && key === "rows" && Array.isArray(value)
+          ? value.filter(isRecord).map((row) => ({
+              customer_name: row.customer_name,
+              loan_number: row.loan_number,
+              branch_name: row.branch_name,
+              loan_officer: row.loan_officer,
+              product_name: row.product_name,
+              due_date: row.due_date,
+              amount_due: row.amount_due,
+              status: row.status,
+              period_bucket: row.period_bucket,
+            }))
+          : normalizeRows(value), branches, {
           branchId,
           branchName: scopeLabel,
         }),
@@ -450,7 +470,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-2xl font-bold tracking-tight">{meta.title}</h2><p className="text-sm text-muted-foreground">{meta.description}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{scopeLabel}</Badge><Badge variant="outline">{from} to {to}</Badge>
+          <Badge variant="secondary">{scopeLabel}</Badge><Badge variant="outline">{view === "portfolio-aging" ? "Current balances" : `${from} to ${to}`}</Badge>
           <Select value={exportFormat} onValueChange={(value) => setExportFormat(value as "csv" | "xlsx" | "pdf")}>
             <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="pdf">PDF</SelectItem><SelectItem value="xlsx">Excel</SelectItem><SelectItem value="csv">CSV</SelectItem></SelectContent>
@@ -469,6 +489,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
         </div>
       ) : null}
       {sections.flatMap((section) => section.grouped).map((section) => <DataTable key={section.key} title={section.key} rows={section.rows} />)}
+      {view === "portfolio-aging" ? <PortfolioRegister branchId={branchId} loanOfficerId={loanOfficerId} productId={productId} /> : null}
       {!sections.some((section) => section.scalarCards.length || section.grouped.length) ? <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No report data is available for the selected filters.</CardContent></Card> : null}
     </div>
   );

@@ -10,6 +10,8 @@ const REPORT_QUERY_KEYS = [
   "granularity",
   "group_id",
   "officer_id",
+  "loan_officer_id",
+  "filters_only",
   "product_id",
   "status",
   "page",

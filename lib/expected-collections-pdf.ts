@@ -154,6 +154,7 @@ export function exportExpectedCollectionsPdf(options: {
     String(index + 1),
     asText(pick(row, ["loan_number", "loanNumber", "loan_no"])),
     asText(pick(row, ["customer_name", "customerName", "full_name", "name"])),
+    asText(pick(row, ["loan_officer", "officer_name"])),
     asText(pick(row, ["phone_number", "phoneNumber", "phone", "mobile"])),
     asDate(pick(row, ["due_date", "dueDate", "repayment_date"])),
     asMoney(pick(row, ["amount_due", "amountDue", "due_amount", "expected_amount"])),
@@ -165,10 +166,10 @@ export function exportExpectedCollectionsPdf(options: {
     startY: (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
       ? (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
       : 52,
-    head: [["#", "Loan number", "Customer", "Phone", "Due date", "Amount due", "Status", "Period"]],
+    head: [["#", "Loan number", "Customer", "Loan officer", "Phone", "Due date", "Amount due", "Status", "Period"]],
     body: body.length
       ? body
-      : [["—", "No expected collections for this period", "", "", "", "", "", ""]],
+      : [["—", "No expected collections for this period", "", "", "", "", "", "", ""]],
     styles: {
       fontSize: 7.5,
       cellPadding: 2.2,
@@ -192,11 +193,12 @@ export function exportExpectedCollectionsPdf(options: {
       0: { cellWidth: 10, halign: "center" },
       1: { cellWidth: 42 },
       2: { cellWidth: 48 },
-      3: { cellWidth: 28 },
-      4: { cellWidth: 24 },
-      5: { cellWidth: 28, halign: "right", fontStyle: "bold" },
-      6: { cellWidth: 22 },
-      7: { cellWidth: 26 },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 26 },
+      5: { cellWidth: 24 },
+      6: { cellWidth: 28, halign: "right", fontStyle: "bold" },
+      7: { cellWidth: 22 },
+      8: { cellWidth: 23 },
     },
     margin: { left: margin, right: margin },
     didDrawPage: (data) => {
