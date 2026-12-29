@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
  AlertTriangle,
  ArrowDownRight,
@@ -68,6 +68,7 @@ import {
 } from "@/lib/reports-timeseries";
 import { isBranchScopedStaffRole } from "@/lib/role-portal";
 import { useSessionUser } from "@/lib/use-session-user";
+import Link from "next/link";
 import { ReportDetailView } from "@/components/reports/report-detail-view";
 
 const DETAIL_REPORT_VIEWS = new Set([
@@ -76,6 +77,7 @@ const DETAIL_REPORT_VIEWS = new Set([
  "applications",
  "expected-collections",
  "portfolio-aging",
+ "loan-product-performance",
  "disbursements",
  "groups-performance",
  "financial-ledger",
@@ -164,8 +166,27 @@ async function fetchJson<T>(url: string): Promise<{ ok: true; data: T } | { ok: 
  return { ok: true, data: json as T };
 }
 
+function ReportNavigation({ pathname, current, role }: { pathname: string; current?: string | null; role?: string }) {
+ const links = [
+  ["portfolio-aging", "Portfolio & Aging"],
+  ["expected-collections", "Expected Collections"],
+  ...(["super_admin", "branch_manager", "accountant", "credit_analyst"].includes(role ?? "")
+    ? [["loan-product-performance", "Loan Product Performance"]] : []),
+ ];
+ return (
+  <nav aria-label="Report views" className="flex flex-wrap gap-2">
+   {links.map(([view, title]) => (
+    <Button key={view} asChild variant={current === view ? "default" : "outline"} size="sm">
+     <Link href={`${pathname}?view=${view}`}>{title}</Link>
+    </Button>
+   ))}
+  </nav>
+ );
+}
+
 export default function ReportsPageClient() {
  const router = useRouter();
+ const pathname = usePathname();
  const searchParams = useSearchParams();
  const { user, loaded: sessionLoaded } = useSessionUser();
  const branchCtx = useOptionalBranchAssignment();
@@ -215,16 +236,16 @@ export default function ReportsPageClient() {
  if (value && value !== "all") next.set(key, value);
  else next.delete(key);
  urlSearchParamsRef.current = next.toString();
- router.replace(`/reports?${next.toString()}`, { scroll: false });
- }, [router]);
+ router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+ }, [router, pathname]);
  const updateUrlFilters = useCallback((values: Record<string, string>) => {
  const next = new URLSearchParams(urlSearchParamsRef.current);
  Object.entries(values).forEach(([key, value]) => {
  if (value && value !== "all") next.set(key, value); else next.delete(key);
  });
  urlSearchParamsRef.current = next.toString();
- router.replace(`/reports?${next.toString()}`, { scroll: false });
- }, [router]);
+ router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+ }, [router, pathname]);
  const selectPeriod = useCallback((value: string) => {
  if (value === "custom") return;
  setPeriod(value);
@@ -270,8 +291,9 @@ export default function ReportsPageClient() {
  else { setError(result.message); setPortfolio(null); }
  return;
  }
- if (detailView === "expected-collections") {
- const result = await fetchJson<unknown>(`/api/reports/expected-collections?filters_only=1${branchQ}`);
+ if (detailView === "expected-collections" || detailView === "loan-product-performance") {
+ const endpoint = detailView === "loan-product-performance" ? "loan-product-performance" : "expected-collections";
+ const result = await fetchJson<unknown>(`/api/reports/${endpoint}?filters_only=1${branchQ}`);
  if (result.ok) {
  setPortfolio(normalizePortfolioSummary(result.data));
  } else {
@@ -486,8 +508,9 @@ export default function ReportsPageClient() {
  <DashboardHeader title="Reports" description="Live operational and management reports" />
  <main className="flex-1 overflow-auto p-4 lg:p-6">
  <div className="mx-auto max-w-7xl space-y-6">
+ <ReportNavigation pathname={pathname} current={detailView} role={user?.role} />
  <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
- {detailView === "portfolio-aging" ? <span className="text-sm text-muted-foreground">Current portfolio balances</span> : <>
+ {detailView === "portfolio-aging" || detailView === "loan-product-performance" ? <span className="text-sm text-muted-foreground">{detailView === "portfolio-aging" ? "Current portfolio balances" : "Current product performance"}</span> : <>
  <Select value={selectedPeriod} onValueChange={selectPeriod}>
  <SelectTrigger className="w-40"><Calendar className="mr-2 h-4 w-4" /><SelectValue /></SelectTrigger>
  <SelectContent>
@@ -548,6 +571,7 @@ export default function ReportsPageClient() {
  />
  <main className="flex-1 overflow-auto p-4 lg:p-6">
  <div className="mx-auto max-w-7xl space-y-6">
+ <ReportNavigation pathname={pathname} role={user?.role} />
  {scopedBranchId ? (
  <div className="flex flex-wrap items-center gap-2">
  <Badge variant="secondary">
