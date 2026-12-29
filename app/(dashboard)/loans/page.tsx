@@ -15,7 +15,10 @@ import {
  XCircle,
  Clock,
  Loader2,
+ MoreHorizontal,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { RestructureLoanDialog } from "@/components/loans/restructure-loan-dialog";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { ListPaginationBar, paginateItems } from "@/components/list-pagination-bar";
 import { Button } from "@/components/ui/button";
@@ -99,6 +102,7 @@ export default function LoansPage() {
  user?.role === "loan_officer" ? "/officer/credit-analysis" : "/credit-analysis";
  const loanDetailPath = (id: string) => resolvePortalPath(user?.role, `/loans/${id}`);
 
+ const [restructureLoan, setRestructureLoan] = useState<LoanListRow | null>(null);
  const [loans, setLoans] = useState<LoanListRow[]>([]);
  const [assignedCustomerIds, setAssignedCustomerIds] = useState<Set<string> | null>(null);
  const [listLoading, setListLoading] = useState(true);
@@ -606,31 +610,22 @@ export default function LoansPage() {
  </TableCell>
  <TableCell className="text-sm">{formatDate(loan.maturity_date)}</TableCell>
  <TableCell className="text-right">
- <div className="flex justify-end gap-1">
- <Button variant="ghost" size="sm" asChild title="View loan details">
- <Link href={loanDetailPath(loan.id)}>
- <Eye className="h-4 w-4" />
- </Link>
- </Button>
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
+ <Button variant="ghost" size="sm" aria-label={`Actions for ${loan.loan_number || loan.id}`}><MoreHorizontal className="h-4 w-4" /></Button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent align="end">
+ <DropdownMenuItem asChild><Link href={loanDetailPath(loan.id)}><Eye className="h-4 w-4" /> View loan details</Link></DropdownMenuItem>
  {loanAcceptsPayment(loan) ? (
- <Button variant="ghost" size="sm" asChild title="Record payment">
- <Link href={`${paymentsBasePath}?loan=${loan.id}&openPayment=1`} onClick={(event) => { if (!canPostFinancialTransactions(user)) { event.preventDefault(); toast.error(FINANCE_ACTION_DENIED_MESSAGE); } }}>
- <CreditCard className="h-4 w-4" />
- </Link>
- </Button>
- ) : (
- <Button variant="ghost" size="sm" disabled title={PAYMENT_BLOCKED_HELP_TEXT}>
- <CreditCard className="h-4 w-4" />
- </Button>
- )}
- {loan.application_id ? (
- <Button variant="ghost" size="sm" asChild title="Credit analysis for originating application">
- <Link href={`${creditAnalysisPath}?applicationId=${loan.application_id}`}>
- <Scale className="h-4 w-4" />
- </Link>
- </Button>
- ) : null}
- </div>
+ <DropdownMenuItem asChild><Link href={`${paymentsBasePath}?loan=${loan.id}&openPayment=1`} onClick={(event) => {
+ if (!canPostFinancialTransactions(user)) { event.preventDefault(); toast.error(FINANCE_ACTION_DENIED_MESSAGE); }
+ }}><CreditCard className="h-4 w-4" /> Record payment</Link></DropdownMenuItem>
+ ) : <DropdownMenuItem disabled title={PAYMENT_BLOCKED_HELP_TEXT}><CreditCard className="h-4 w-4" /> Record payment</DropdownMenuItem>}
+ {loan.application_id && <DropdownMenuItem asChild><Link href={`${creditAnalysisPath}?applicationId=${loan.application_id}`}><Scale className="h-4 w-4" /> Credit analysis</Link></DropdownMenuItem>}
+ {["admin", "super_admin"].includes(user?.role || "") && ["active", "in_arrears"].includes(loan.status) &&
+ <DropdownMenuItem onSelect={() => setRestructureLoan(loan)}>Restructure loan</DropdownMenuItem>}
+ </DropdownMenuContent>
+ </DropdownMenu>
  </TableCell>
  </TableRow>
  );
@@ -639,6 +634,7 @@ export default function LoansPage() {
  </TableBody>
  </Table>
  </div>
+ {restructureLoan && <RestructureLoanDialog loan={restructureLoan} onClose={() => setRestructureLoan(null)} onSaved={bumpListReveal} />}
  <ListPaginationBar
   page={page}
   pageSize={PAGE_SIZE}
