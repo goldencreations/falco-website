@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import {
  BarChart3,
  BookOpen,
+ ChevronDown,
  CreditCard,
  LayoutDashboard,
  LogOut,
@@ -22,7 +24,11 @@ import {
  SidebarMenu,
  SidebarMenuButton,
  SidebarMenuItem,
+ SidebarMenuSub,
+ SidebarMenuSubButton,
+ SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FalcoLogo } from "@/components/falco-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +51,53 @@ const accountantNav = [
  { title: "Reports", href: "/accountant/reports", icon: BarChart3 },
  { title: "Settings", href: "/accountant/settings", icon: Settings },
 ];
+
+const accountantReports = [
+ { title: "Reports Overview", href: "/accountant/reports", view: null },
+ { title: "Portfolio & Aging", href: "/accountant/reports?view=portfolio-aging", view: "portfolio-aging" },
+ { title: "Expected Collections", href: "/accountant/reports?view=expected-collections", view: "expected-collections" },
+ { title: "Loan Product Performance", href: "/accountant/reports?view=loan-product-performance", view: "loan-product-performance" },
+ { title: "Disbursements", href: "/accountant/reports?view=disbursements", view: "disbursements" },
+ { title: "Group Performance", href: "/accountant/reports?view=groups-performance", view: "groups-performance" },
+ { title: "Financial Ledger", href: "/accountant/reports?view=financial-ledger", view: "financial-ledger" },
+];
+
+function AccountantReportsMenu() {
+ const pathname = usePathname();
+ const searchParams = useSearchParams();
+ const { language } = useLanguage();
+ const L = (text: string) => tLabel(text, language);
+ const isReportsPage = pathname === "/accountant/reports" || pathname.startsWith("/accountant/reports/");
+ const currentView = searchParams.get("view");
+
+ return (
+  <Collapsible className="group/collapsible" defaultOpen={isReportsPage}>
+   <SidebarMenuItem>
+    <CollapsibleTrigger asChild>
+     <SidebarMenuButton className={cn(isReportsPage && "bg-sidebar-primary/15 font-medium text-sidebar-primary")}>
+      <BarChart3 className="h-4 w-4" />
+      <span>{L("Reports")}</span>
+      <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+     </SidebarMenuButton>
+    </CollapsibleTrigger>
+    <CollapsibleContent>
+     <SidebarMenuSub>
+      {accountantReports.map((report) => {
+       const active = isReportsPage && currentView === report.view;
+       return (
+        <SidebarMenuSubItem key={report.href}>
+         <SidebarMenuSubButton asChild isActive={active}>
+          <Link href={report.href}>{L(report.title)}</Link>
+         </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+       );
+      })}
+     </SidebarMenuSub>
+    </CollapsibleContent>
+   </SidebarMenuItem>
+  </Collapsible>
+ );
+}
 
 export function AccountantSidebar({
  user,
@@ -81,7 +134,11 @@ export function AccountantSidebar({
  </SidebarHeader>
  <SidebarContent className="px-2 py-4">
  <SidebarMenu>
- {accountantNav.map((item) => (
+ {accountantNav.map((item) => item.href === "/accountant/reports" ? (
+ <Suspense key={item.href} fallback={null}>
+  <AccountantReportsMenu />
+ </Suspense>
+ ) : (
  <SidebarMenuItem key={item.href}>
  <SidebarMenuButton
  asChild

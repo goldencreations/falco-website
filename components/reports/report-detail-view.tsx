@@ -24,6 +24,7 @@ type ReportView =
   | "applications"
   | "expected-collections"
   | "portfolio-aging"
+  | "loan-product-performance"
   | "disbursements"
   | "groups-performance"
   | "financial-ledger";
@@ -55,6 +56,10 @@ const VIEW_META: Record<ReportView, { title: string; description: string }> = {
   "expected-collections": {
     title: "Expected Collections",
     description: "Amounts due, verified collections, shortfalls and overdue repayment activity.",
+  },
+  "loan-product-performance": {
+    title: "Loan Product Performance",
+    description: "Loan counts, balances and collections by product for the selected branch and officer.",
   },
   "portfolio-aging": {
     title: "Portfolio & Aging",
@@ -193,6 +198,29 @@ function columnHasDisplayableValue(rows: Record<string, unknown>[], column: stri
   });
 }
 
+function ExpectedCollectionsByOfficer({ rows }: { rows: Record<string, unknown>[] }) {
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const officer = String(row.loan_officer ?? "Unassigned");
+    groups.set(officer, [...(groups.get(officer) ?? []), row]);
+  }
+  return (
+    <div className="space-y-3">
+      <h3 className="text-lg font-semibold">Expected collections by loan officer</h3>
+      {Array.from(groups.entries()).map(([officer, items]) => (
+        <details key={officer} className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer font-medium">
+            {officer} · {items.length} installments · {formatCurrency(items.reduce((sum, row) => sum + Number(row.amount_due ?? 0), 0))}
+          </summary>
+          <div className="mt-4">
+            <DataTable title="Customer installments" rows={items} />
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 function DataTable({ title, rows }: { title: string; rows: Record<string, unknown>[] }) {
   const columns = useMemo(() => {
     const keys: string[] = [];
@@ -250,6 +278,7 @@ function endpointFor(view: ReportView): string[] {
     case "customer-demographics": return ["/api/reports/customer-demographics"];
     case "applications": return ["/api/reports/application-performance"];
     case "expected-collections": return ["/api/reports/expected-collections"];
+    case "loan-product-performance": return ["/api/reports/loan-product-performance"];
     case "portfolio-aging": return ["/api/reports/portfolio-summary", "/api/reports/aging"];
     case "disbursements": return ["/api/reports/disbursements"];
     case "groups-performance": return ["/api/reports/group-performance"];
@@ -264,6 +293,7 @@ function exportTypeFor(view: ReportView): string | null {
     applications: "application-performance",
     "expected-collections": "expected-collections",
     "portfolio-aging": "portfolio-details",
+    "loan-product-performance": "loan-product-performance",
     disbursements: "disbursements",
     "groups-performance": "group-performance",
     "financial-ledger": "financial-summary",
@@ -317,7 +347,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
       params.set("as_of", asOf);
     }
     if (branchId) params.set("branch_id", branchId);
-    if (view === "portfolio-aging" || view === "expected-collections") {
+    if (view === "portfolio-aging" || view === "expected-collections" || view === "loan-product-performance") {
       if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
       if (productId) params.set("product_id", productId);
     }
@@ -407,7 +437,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
 
       const params = new URLSearchParams({ from, to, as_of: asOf, format: exportFormat });
       if (branchId) params.set("branch_id", branchId);
-      if (view === "portfolio-aging" || view === "expected-collections") {
+      if (view === "portfolio-aging" || view === "expected-collections" || view === "loan-product-performance") {
         if (loanOfficerId) params.set("loan_officer_id", loanOfficerId);
         if (productId) params.set("product_id", productId);
       }
@@ -470,7 +500,7 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-2xl font-bold tracking-tight">{meta.title}</h2><p className="text-sm text-muted-foreground">{meta.description}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{scopeLabel}</Badge><Badge variant="outline">{view === "portfolio-aging" ? "Current balances" : `${from} to ${to}`}</Badge>
+          <Badge variant="secondary">{scopeLabel}</Badge><Badge variant="outline">{view === "portfolio-aging" || view === "loan-product-performance" ? "Current balances" : `${from} to ${to}`}</Badge>
           <Select value={exportFormat} onValueChange={(value) => setExportFormat(value as "csv" | "xlsx" | "pdf")}>
             <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="pdf">PDF</SelectItem><SelectItem value="xlsx">Excel</SelectItem><SelectItem value="csv">CSV</SelectItem></SelectContent>
@@ -488,7 +518,11 @@ export function ReportDetailView({ view, from, to, asOf, branchId, loanOfficerId
           ))}
         </div>
       ) : null}
-      {sections.flatMap((section) => section.grouped).map((section) => <DataTable key={section.key} title={section.key} rows={section.rows} />)}
+      {sections.flatMap((section) => section.grouped).map((section) =>
+        view === "expected-collections" && section.key.endsWith(" - rows")
+          ? <ExpectedCollectionsByOfficer key={section.key} rows={section.rows} />
+          : <DataTable key={section.key} title={section.key} rows={section.rows} />
+      )}
       {view === "portfolio-aging" ? <PortfolioRegister branchId={branchId} loanOfficerId={loanOfficerId} productId={productId} /> : null}
       {!sections.some((section) => section.scalarCards.length || section.grouped.length) ? <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No report data is available for the selected filters.</CardContent></Card> : null}
     </div>

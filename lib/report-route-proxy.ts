@@ -16,6 +16,7 @@ const REPORT_QUERY_KEYS = [
   "status",
   "page",
   "page_size",
+  "search",
   "sla_hours",
   "stalled_hours",
 ] as const;
