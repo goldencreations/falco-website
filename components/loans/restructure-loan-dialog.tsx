@@ -17,6 +17,7 @@ type Preview = {
  pricing: {
   interest_amount: number; fees_amount: number; processing_fee: number | null;
   interest_delta: number; processing_fee_delta: number; insurance_fee_delta: number;
+  fee_journals: Record<string, { original_journal_id: number; display_lines: { account: string; debit: number; credit: number }[] }>;
  };
  outstanding: number;
  total_repayment: number;
@@ -130,6 +131,14 @@ export function RestructureLoanDialog({ loan, onClose, onSaved }: {
       <span>{row.due_date}</span><span>{formatCurrency(row.balance_due)}{row.penalty_due > 0 ? " incl. penalty" : ""}</span>
      </div>)}
     </div>
+    {Object.entries(preview.pricing.fee_journals ?? {}).map(([component, journal]) =>
+     <div key={component} className="rounded border p-2">
+      <p className="font-medium">Ledger adjustment · {component.replaceAll("_", " ")}</p>
+      <p className="text-xs text-muted-foreground">Based on original journal #{journal.original_journal_id}</p>
+      {journal.display_lines.map((line, index) => <div key={index} className="flex justify-between gap-2 py-1">
+       <span>{line.account}</span><span>{line.debit > 0 ? "Dr" : "Cr"} {formatCurrency(line.debit || line.credit)}</span>
+      </div>)}
+     </div>)}
     <p className="text-muted-foreground">Confirming replaces the unpaid schedule. The change and reason are recorded in the audit log.</p>
    </div>}
    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
