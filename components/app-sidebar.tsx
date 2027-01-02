@@ -192,6 +192,7 @@ const navigation: { title: string; items: SidebarNavItem[] }[] = [
  icon: Landmark,
  subItems: [
  { title: "Rules", href: "/general-ledger/rules" },
+ { title: "Manual Journals", href: "/general-ledger/manual-journals" },
  { title: "Expenses", href: "/general-ledger/expenses" },
  { title: "Assets", href: "/general-ledger/assets" },
  { title: "Liabilities", href: "/general-ledger/liabilities" },
