@@ -9,6 +9,7 @@ import {
  ChevronDown,
  CreditCard,
  LayoutDashboard,
+ Landmark,
  LogOut,
  Scale,
  Settings,
@@ -99,6 +100,34 @@ function AccountantReportsMenu() {
  );
 }
 
+function AccountantLedgerMenu() {
+ const pathname = usePathname();
+ const { language } = useLanguage();
+ const active = pathname.startsWith("/accountant/general-ledger");
+ return (
+  <Collapsible className="group/collapsible" defaultOpen={active}>
+   <SidebarMenuItem>
+    <CollapsibleTrigger asChild>
+     <SidebarMenuButton className={cn(active && "bg-sidebar-primary/15 font-medium text-sidebar-primary")}>
+      <Landmark className="h-4 w-4" />
+      <span>{tLabel("General Ledger", language)}</span>
+      <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+     </SidebarMenuButton>
+    </CollapsibleTrigger>
+    <CollapsibleContent>
+     <SidebarMenuSub>
+      <SidebarMenuSubItem>
+       <SidebarMenuSubButton asChild isActive={pathname === "/accountant/general-ledger/manual-journals"}>
+        <Link href="/accountant/general-ledger/manual-journals">{tLabel("Manual Journals", language)}</Link>
+       </SidebarMenuSubButton>
+      </SidebarMenuSubItem>
+     </SidebarMenuSub>
+    </CollapsibleContent>
+   </SidebarMenuItem>
+  </Collapsible>
+ );
+}
+
 export function AccountantSidebar({
  user,
  branchLabel,
@@ -155,6 +184,7 @@ export function AccountantSidebar({
  </SidebarMenuButton>
  </SidebarMenuItem>
  ))}
+ {user.features.includes("general_ledger") && <AccountantLedgerMenu />}
  </SidebarMenu>
  </SidebarContent>
  <SidebarFooter className="border-t border-sidebar-border p-4">
